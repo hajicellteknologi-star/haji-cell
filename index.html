@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Haji Cell — Servis HP & Penilaian Pelanggan</title>
+
+  <!-- Tailwind CSS dengan konfigurasi Dark Mode berbasis class -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"Inter"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            ios: {
+              blue: '#007AFF',
+              blueDark: '#0A84FF',
+              green: '#34C759',
+              red: '#FF3B30',
+              orange: '#FF9500',
+              bgLight: '#F2F2F7',
+              cardLight: '#FFFFFF',
+              borderLight: '#E5E5EA',
+              bgDark: '#000000',
+              cardDark: '#1C1C1E',
+              elevatedDark: '#2C2C2E',
+              borderDark: '#38383A',
+              gray: '#8E8E93',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Font Inter & Ikon Font Awesome -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    /* Efek kaca buram khas iOS Navigation Bar */
+    .ios-nav {
+      background-color: rgba(242, 242, 247, 0.8);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .dark .ios-nav {
+      background-color: rgba(0, 0, 0, 0.8);
+    }
+
+    /* Transisi halus saat berpindah tema terang / gelap */
+    body, header, .ios-card, input, select, textarea, button {
+      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Gradasi teks perak metalik untuk identitas Hajicell */
+    .metallic-text {
+      background: linear-gradient(135deg, #1C1C1E 0%, #636366 48%, #3A3A3C 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .dark .metallic-text {
+      background: linear-gradient(135deg, #FFFFFF 0%, #D1D1D6 52%, #8E8E93 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  </style>
+
+  <!-- Terapkan tema tersimpan sebelum halaman dirender agar tidak berkedip -->
+  <script>
+    (function () {
+      try {
+        const savedTheme = localStorage.getItem('hajicell_ios_theme');
+        if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      } catch (e) {
+        // Abaikan jika akses localStorage dibatasi browser
+      }
+    })();
+  </script>
+</head>
+<body class="bg-ios-bgLight dark:bg-ios-bgDark text-black dark:text-white min-h-screen flex flex-col antialiased selection:bg-ios-blue selection:text-white">
+
+  <!-- Wadah Notifikasi Toast ala iOS -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+  <!-- Modal Sandi Admin (Tampilan Ringkas Tanpa Teks Penjelasan & Tanpa Menampilkan PIN) -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 dark:bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-white/95 dark:bg-ios-cardDark/95 backdrop-blur-xl border border-ios-borderLight dark:border-ios-borderDark rounded-[26px] max-w-[310px] w-full overflow-hidden shadow-2xl">
+      <div class="p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-ios-blue/10 dark:bg-ios-blueDark/15 text-ios-blue dark:text-ios-blueDark flex items-center justify-center mx-auto mb-3 text-xl">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <h3 class="font-bold text-lg text-black dark:text-white tracking-tight">Sandi Admin</h3>
+
+        <form id="admin-login-form" class="mt-4">
+          <input
+            type="password"
+            id="admin-pin-input"
+            maxlength="16"
+            placeholder="••••"
+            required
+            class="w-full px-4 py-3 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark border border-ios-borderLight dark:border-ios-borderDark text-black dark:text-white text-center text-xl tracking-[0.45em] focus:outline-none focus:ring-2 focus:ring-ios-blue dark:focus:ring-ios-blueDark"
+          />
+
+          <div class="grid grid-cols-2 gap-2.5 mt-4">
+            <button type="button" onclick="closeAdminModal()" class="py-2.5 px-4 rounded-full bg-ios-bgLight dark:bg-ios-elevatedDark hover:opacity-80 text-black dark:text-white font-semibold text-sm">
+              Batal
+            </button>
+            <button type="submit" class="py-2.5 px-4 rounded-full bg-ios-blue dark:bg-ios-blueDark hover:opacity-90 text-white font-semibold text-sm">
+              Masuk
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 dark:bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-white/95 dark:bg-ios-cardDark/95 backdrop-blur-xl border border-ios-borderLight dark:border-ios-borderDark rounded-[26px] max-w-[310px] w-full overflow-hidden shadow-2xl text-center">
+      <div class="p-6">
+        <div class="w-12 h-12 rounded-2xl bg-ios-red/10 text-ios-red flex items-center justify-center mx-auto mb-3 text-xl">
+          <i class="fa-solid fa-trash-can"></i>
+        </div>
+        <h3 class="font-bold text-lg text-black dark:text-white tracking-tight">Hapus Data?</h3>
+        <p id="delete-modal-desc" class="text-[13px] text-ios-gray mt-1 leading-snug">
+          Item yang dihapus tidak dapat dikembalikan.
+        </p>
+      </div>
+      <div class="border-t border-ios-borderLight dark:border-ios-borderDark grid grid-cols-2 divide-x divide-ios-borderLight dark:divide-ios-borderDark">
+        <button type="button" onclick="closeDeleteModal()" class="py-3.5 text-sm font-medium text-ios-blue dark:text-ios-blueDark hover:bg-black/5 dark:hover:bg-white/5">
+          Batal
+        </button>
+        <button type="button" id="confirm-delete-btn" class="py-3.5 text-sm font-bold text-ios-red hover:bg-ios-red/5">
+          Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Sticky ala iOS -->
+  <header class="ios-nav sticky top-0 z-40 border-b border-ios-borderLight/80 dark:border-ios-borderDark/80">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+      <!-- Logo Huruf 'h' Bersinyal & Teks 'Hajicell' Silver Metalik -->
+      <a href="#" class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-[12px] bg-white dark:bg-ios-cardDark border border-ios-borderLight dark:border-ios-borderDark shadow-sm flex items-center justify-center">
+          <svg viewBox="0 0 64 64" class="w-7 h-7" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Hajicell">
+            <defs>
+              <linearGradient id="silverLogoGrad" x1="8" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#A1A1A6" />
+                <stop offset="45%" stop-color="#48484A" />
+                <stop offset="75%" stop-color="#C7C7CC" />
+                <stop offset="100%" stop-color="#2C2C2E" />
+              </linearGradient>
+            </defs>
+            <!-- Huruf 'h' -->
+            <path d="M16 14V50" stroke="url(#silverLogoGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <path d="M16 33C16 26.5 21 22 27 22C33 22 37 26.5 37 33V50" stroke="url(#silverLogoGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <circle cx="26.5" cy="36" r="3.5" fill="url(#silverLogoGrad)" />
+            <!-- Gelombang Sinyal -->
+            <path d="M35 16C42 16 48 22 48 29" stroke="url(#silverLogoGrad)" stroke-width="4.2" stroke-linecap="round" />
+            <path d="M35 8C46.5 8 56 17.5 56 29" stroke="url(#silverLogoGrad)" stroke-width="4.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <span class="font-extrabold text-[19px] tracking-tight metallic-text">Hajicell</span>
+      </a>
+
+      <!-- Tombol Mode Terang/Gelap & Tombol Admin -->
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          onclick="toggleTheme()"
+          class="w-9 h-9 rounded-full bg-white dark:bg-ios-cardDark border border-ios-borderLight dark:border-ios-borderDark flex items-center justify-center text-ios-orange dark:text-ios-blueDark shadow-sm active:scale-95"
+          aria-label="Ganti Mode Terang dan Gelap"
+          title="Mode Terang / Gelap"
+        >
+          <i id="theme-icon" class="fa-solid fa-moon text-sm"></i>
+        </button>
+
+        <button
+          type="button"
+          id="admin-toggle-btn"
+          onclick="handleAdminToggle()"
+          class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-white dark:bg-ios-cardDark border border-ios-borderLight dark:border-ios-borderDark text-black dark:text-white text-[13px] font-semibold shadow-sm active:scale-95"
+        >
+          <i id="admin-lock-icon" class="fa-solid fa-lock text-[11px] text-ios-gray"></i>
+          <span id="admin-btn-text">Admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Indikator Status Koneksi Firebase / Mode Lokal -->
+  <div id="connection-status-banner" class="hidden border-b px-4 py-2 text-[12px]">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <div id="connection-status-text" class="flex items-center gap-2 font-medium"></div>
+      <span id="connection-status-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"></span>
+    </div>
+  </div>
+
+  <!-- Banner Status Mode Admin Aktif -->
+  <div id="admin-banner" class="hidden bg-ios-orange/15 border-b border-ios-orange/30 px-4 py-2 text-[12px] text-amber-800 dark:text-amber-300">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-medium">
+        <i class="fa-solid fa-shield-halved text-ios-orange"></i>
+        <span>Mode Admin aktif — Tombol hapus tersedia & balasan otomatis memakai peran Admin Haji Cell.</span>
+      </div>
+      <button type="button" onclick="logoutAdmin()" class="font-bold underline shrink-0">Keluar</button>
+    </div>
+  </div>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 pt-6 pb-16 space-y-6">
+
+    <!-- Kartu Profil Toko Haji Cell -->
+    <section class="ios-card bg-ios-cardLight dark:bg-ios-cardDark rounded-[28px] p-6 sm:p-8 border border-ios-borderLight/70 dark:border-ios-borderDark/70 shadow-sm">
+      <div class="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+        <!-- Emblem Logo Silver Metalik -->
+        <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-[26px] bg-gradient-to-b from-slate-50 to-slate-200 dark:from-[#2C2C2E] dark:to-[#1C1C1E] border border-ios-borderLight dark:border-ios-borderDark shadow-inner flex flex-col items-center justify-center p-2.5 shrink-0">
+          <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="chromeCardGrad" x1="16" y1="8" x2="104" y2="112" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#B0B0B5" />
+                <stop offset="35%" stop-color="#48484A" />
+                <stop offset="70%" stop-color="#D1D1D6" />
+                <stop offset="100%" stop-color="#2C2C2E" />
+              </linearGradient>
+            </defs>
+            <path d="M36 20V72" stroke="url(#chromeCardGrad)" stroke-width="9.5" stroke-linecap="round" />
+            <path d="M36 48C36 38.5 43.5 32.5 52 32.5C60.5 32.5 67 38.5 67 48V72" stroke="url(#chromeCardGrad)" stroke-width="9.5" stroke-linecap="round" />
+            <circle cx="51.5" cy="52" r="4.8" fill="url(#chromeCardGrad)" />
+            <path d="M60 21C72 21 81 30 81 42" stroke="url(#chromeCardGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <path d="M60 9C79 9 93 23 93 42" stroke="url(#chromeCardGrad)" stroke-width="6.5" stroke-linecap="round" />
+            <text x="60" y="103" text-anchor="middle" fill="url(#chromeCardGrad)" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-weight="800" font-size="21" letter-spacing="-0.5">
+              Hajicell
+            </text>
+          </svg>
+        </div>
+
+        <!-- Detail Toko, WhatsApp & Sosial Media -->
+        <div class="flex-1">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ios-green/10 text-ios-green text-[12px] font-semibold mb-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-ios-green"></span>
+            <span>Layanan Servis HP</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-black dark:text-white">
+            Haji Cell
+          </h1>
+          <p class="text-[14px] text-ios-gray mt-1.5 leading-relaxed max-w-lg mx-auto sm:mx-0">
+            Solusi servis smartphone untuk ganti LCD atau backglass, ganti baterai, software/flashing, dan kerusakan lain-lain.
+          </p>
+
+          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 mt-5">
+            <a
+              href="https://wa.me/6289517106094?text=Halo%20Haji%20Cell,%20saya%20ingin%20bertanya%20mengenai%20servis%20HP."
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-ios-green hover:opacity-90 text-white font-semibold text-[13px] shadow-sm active:scale-95"
+            >
+              <i class="fa-brands fa-whatsapp text-base"></i>
+              <span>WhatsApp 089517106094</span>
+            </a>
+
+            <a
+              href="https://instagram.com/haji_cell"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-ios-bgLight dark:bg-ios-elevatedDark hover:opacity-80 text-black dark:text-white font-medium text-[13px] active:scale-95"
+            >
+              <i class="fa-brands fa-instagram text-pink-500 text-base"></i>
+              <span>@haji_cell</span>
+            </a>
+
+            <a
+              href="https://tiktok.com/@haji_cell"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-ios-bgLight dark:bg-ios-elevatedDark hover:opacity-80 text-black dark:text-white font-medium text-[13px] active:scale-95"
+            >
+              <i class="fa-brands fa-tiktok text-black dark:text-white text-sm"></i>
+              <span>@haji_cell</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grid Utama: Formulir Penilaian Pelanggan & Daftar Publik -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Kolom Kiri: Formulir Penilaian Pelanggan -->
+      <div class="lg:col-span-5 lg:sticky lg:top-20">
+        <div class="ios-card bg-ios-cardLight dark:bg-ios-cardDark rounded-[28px] p-5 sm:p-6 border border-ios-borderLight/70 dark:border-ios-borderDark/70 shadow-sm">
+          <h2 class="text-[19px] font-bold tracking-tight text-black dark:text-white">Penilaian Pelanggan</h2>
+          <p class="text-[13px] text-ios-gray mt-0.5 mb-5">Tampil publik dan dapat dibalas langsung.</p>
+
+          <form id="feedback-form" class="space-y-4">
+            <!-- Nama Pelanggan -->
+            <div>
+              <label for="sender-name" class="block text-[12px] font-semibold text-ios-gray uppercase tracking-wider mb-1.5 px-1">
+                Nama
+              </label>
+              <input
+                type="text"
+                id="sender-name"
+                maxlength="60"
+                placeholder="Nama Anda"
+                required
+                class="w-full px-4 py-3 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white placeholder-ios-gray text-[14px] focus:outline-none focus:ring-2 focus:ring-ios-blue dark:focus:ring-ios-blueDark"
+              />
+            </div>
+
+            <!-- Jenis Servis -->
+            <div>
+              <label for="service-type" class="block text-[12px] font-semibold text-ios-gray uppercase tracking-wider mb-1.5 px-1">
+                Jenis Servis
+              </label>
+              <div class="relative">
+                <select
+                  id="service-type"
+                  class="w-full appearance-none px-4 py-3 pr-10 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white text-[14px] focus:outline-none focus:ring-2 focus:ring-ios-blue dark:focus:ring-ios-blueDark"
+                >
+                  <option value="Ganti LCD atau Backglass">Ganti LCD atau Backglass</option>
+                  <option value="Kerusakan Lain-Lain">Kerusakan Lain-Lain</option>
+                  <option value="Ganti Baterai">Ganti Baterai</option>
+                  <option value="Servis Software / Flashing">Servis Software / Flashing</option>
+                  <option value="Konsultasi / Umum">Konsultasi / Umum</option>
+                </select>
+                <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-xs text-ios-gray pointer-events-none"></i>
+              </div>
+            </div>
+
+            <!-- Rating Bintang -->
+            <div>
+              <label class="block text-[12px] font-semibold text-ios-gray uppercase tracking-wider mb-1.5 px-1">
+                Rating Bintang
+              </label>
+              <div class="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark">
+                <div class="flex items-center gap-1.5" id="star-rating-group">
+                  <button type="button" data-star="1" class="star-btn text-xl text-ios-orange active:scale-90"><i class="fa-solid fa-star"></i></button>
+                  <button type="button" data-star="2" class="star-btn text-xl text-ios-orange active:scale-90"><i class="fa-solid fa-star"></i></button>
+                  <button type="button" data-star="3" class="star-btn text-xl text-ios-orange active:scale-90"><i class="fa-solid fa-star"></i></button>
+                  <button type="button" data-star="4" class="star-btn text-xl text-ios-orange active:scale-90"><i class="fa-solid fa-star"></i></button>
+                  <button type="button" data-star="5" class="star-btn text-xl text-ios-orange active:scale-90"><i class="fa-solid fa-star"></i></button>
+                </div>
+                <span id="rating-label" class="text-[12px] font-semibold text-ios-gray">5 / 5</span>
+              </div>
+              <input type="hidden" id="rating-value" value="5" />
+            </div>
+
+            <!-- Kritik / Saran / Penilaian -->
+            <div>
+              <label for="feedback-message" class="block text-[12px] font-semibold text-ios-gray uppercase tracking-wider mb-1.5 px-1">
+                Kritik, Saran atau Penilaian
+              </label>
+              <textarea
+                id="feedback-message"
+                rows="3"
+                maxlength="600"
+                placeholder="Tulis penilaian, kritik, atau saran Anda..."
+                required
+                class="w-full px-4 py-3 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white placeholder-ios-gray text-[14px] focus:outline-none focus:ring-2 focus:ring-ios-blue dark:focus:ring-ios-blueDark resize-none"
+              ></textarea>
+              <div class="flex justify-end text-[11px] text-ios-gray mt-1 px-1">
+                <span id="char-count">0/600</span>
+              </div>
+            </div>
+
+            <!-- Tombol Kirim -->
+            <button
+              type="submit"
+              id="submit-feedback-btn"
+              class="w-full py-3.5 rounded-full bg-ios-blue dark:bg-ios-blueDark hover:opacity-90 text-white font-semibold text-[15px] shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
+            >
+              <span>Kirim Penilaian</span>
+              <i class="fa-solid fa-arrow-up text-xs"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Kolom Kanan: Daftar Penilaian Publik & Balasan -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- Ringkasan Ulasan -->
+        <div class="ios-card bg-ios-cardLight dark:bg-ios-cardDark rounded-[22px] px-5 py-4 border border-ios-borderLight/70 dark:border-ios-borderDark/70 flex items-center justify-between shadow-sm">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-[17px] font-bold tracking-tight text-black dark:text-white">Daftar Penilaian</h2>
+              <span id="total-posts-badge" class="px-2 py-0.5 rounded-full bg-ios-blue/10 dark:bg-ios-blueDark/20 text-ios-blue dark:text-ios-blueDark text-[12px] font-bold">
+                0
+              </span>
+            </div>
+            <p class="text-[12px] text-ios-gray">Terbuka untuk umum & dapat dibalas</p>
+          </div>
+          <div class="text-right">
+            <div class="flex items-center gap-1 justify-end font-bold text-[15px] text-black dark:text-white">
+              <i class="fa-solid fa-star text-ios-orange text-sm"></i>
+              <span id="avg-rating-display">5.0</span>
+            </div>
+            <div class="text-[11px] text-ios-gray">Rata-rata</div>
+          </div>
+        </div>
+
+        <!-- Indikator Memuat -->
+        <div id="loading-state" class="ios-card bg-ios-cardLight dark:bg-ios-cardDark rounded-[24px] p-10 text-center border border-ios-borderLight/70 dark:border-ios-borderDark/70">
+          <div class="w-8 h-8 border-[3px] border-ios-borderLight dark:border-ios-elevatedDark border-t-ios-blue dark:border-t-ios-blueDark rounded-full animate-spin mx-auto mb-3"></div>
+          <p class="text-[13px] text-ios-gray font-medium">Memuat penilaian pelanggan...</p>
+        </div>
+
+        <!-- Tampilan Saat Belum Ada Data -->
+        <div id="empty-state" class="hidden ios-card bg-ios-cardLight dark:bg-ios-cardDark rounded-[24px] p-10 text-center border border-ios-borderLight/70 dark:border-ios-borderDark/70">
+          <div class="w-12 h-12 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-ios-gray flex items-center justify-center mx-auto mb-3 text-xl">
+            <i class="fa-regular fa-comment-dots"></i>
+          </div>
+          <h3 class="font-bold text-[16px] text-black dark:text-white">Belum Ada Penilaian</h3>
+          <p class="text-[13px] text-ios-gray mt-1 max-w-xs mx-auto">
+            Kirim penilaian pertama melalui formulir di samping.
+          </p>
+        </div>
+
+        <!-- Daftar Item Penilaian -->
+        <div id="feedback-list" class="space-y-3.5"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-ios-borderLight dark:border-ios-borderDark py-6 px-4 text-center">
+    <p class="text-[12px] text-ios-gray font-medium">
+      &copy; 2026 <strong class="text-black dark:text-white">Haji Cell</strong> • WA: 089517106094 • IG &amp; TikTok: @haji_cell
+    </p>
+  </footer>
+
+  <!-- Firebase JS SDK v10.x (Modular ESM) & Logika Aplikasi -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      deleteDoc,
+      doc,
+      updateDoc,
+      onSnapshot,
+      arrayUnion,
+      arrayRemove
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. KONFIGURASI SANDI ADMIN & FIREBASE FIRESTORE
+    // Ganti nilai di bawah ini sesuai proyek Firebase Anda di Firebase Console.
+    // =========================================================================
+    const ADMIN_PIN = "121314";
+    const FIRESTORE_COLLECTION = "penilaian_haji_cell";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCitZAJZ6vVT4Ns0qAlRB1zQneZXrPljhE",
+      authDomain: "haji-cell.firebaseapp.com",
+      projectId: "haji-cell",
+      storageBucket: "haji-cell.firebasestorage.app",
+      messagingSenderId: "476372755656",
+      appId: "1:476372755656:web:b7de7eb1fc3f481b0971fd",
+    };
+
+    // Periksa apakah placeholder firebaseConfig sudah diisi oleh pengguna
+    function isFirebaseConfigReady(cfg) {
+      if (!cfg || typeof cfg !== 'object') return false;
+      const requiredKeys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+      return requiredKeys.every((key) => {
+        const val = cfg[key];
+        return typeof val === 'string' && val.trim() !== '' && !val.startsWith('ISI_');
+      });
+    }
+
+    const firebaseEnabled = isFirebaseConfigReady(firebaseConfig);
+    let db = null;
+    let isAdmin = false;
+    let feedbacks = [];
+    let pendingDelete = null;
+
+    // Data awal contoh di memori lokal saat firebaseConfig belum diisi
+    const localMemoryFallback = [
+      {
+        id: "demo-1",
+        name: "Rizky Saputra",
+        serviceType: "Ganti LCD atau Backglass",
+        rating: 5,
+        message: "Ganti LCD rapi dan layar responsif kembali seperti semula.",
+        replies: [
+          {
+            id: "rep-1",
+            name: "Admin Haji Cell",
+            role: "Admin Haji Cell",
+            message: "Terima kasih atas penilaiannya, semoga HP-nya awet digunakan.",
+            createdAt: Date.now() - 1000 * 60 * 30
+          }
+        ],
+        createdAt: Date.now() - 1000 * 60 * 60
+      },
+      {
+        id: "demo-2",
+        name: "Nadia Putri",
+        serviceType: "Kerusakan Lain-Lain",
+        rating: 5,
+        message: "Pengecekan kendala cepat dan dijelaskan dengan jelas sebelum diperbaiki.",
+        replies: [],
+        createdAt: Date.now() - 1000 * 60 * 15
+      }
+    ];
+
+    // =========================================================================
+    // 2. MODE TERANG & GELAP (TERSIMPAN DI localStorage)
+    // =========================================================================
+    function syncThemeIcon() {
+      const darkActive = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('theme-icon');
+      if (icon) {
+        icon.className = darkActive ? 'fa-solid fa-sun text-sm' : 'fa-solid fa-moon text-sm';
+      }
+    }
+
+    window.toggleTheme = function () {
+      const darkActive = document.documentElement.classList.toggle('dark');
+      try {
+        localStorage.setItem('hajicell_ios_theme', darkActive ? 'dark' : 'light');
+      } catch (e) {
+        // Abaikan jika localStorage tidak tersedia
+      }
+      syncThemeIcon();
+    };
+    syncThemeIcon();
+
+    // =========================================================================
+    // 3. UTILITAS TAMPILAN, TOAST & KEAMANAN TEKS
+    // =========================================================================
+    window.showToast = function (msg, variant = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const iconHtml =
+        variant === 'success'
+          ? '<i class="fa-solid fa-circle-check text-ios-green"></i>'
+          : variant === 'error'
+          ? '<i class="fa-solid fa-circle-exclamation text-ios-red"></i>'
+          : '<i class="fa-solid fa-circle-info text-ios-blue dark:text-ios-blueDark"></i>';
+
+      el.className =
+        'pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-full bg-white/95 dark:bg-ios-elevatedDark/95 backdrop-blur-xl border border-ios-borderLight dark:border-ios-borderDark shadow-lg text-[13px] font-semibold text-black dark:text-white transition-all duration-300 -translate-y-2 opacity-0';
+      el.innerHTML = `${iconHtml}<span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+
+      requestAnimationFrame(() => el.classList.remove('-translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 280);
+      }, 2600);
+    };
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatTimestamp(ms) {
+      if (!ms) return 'Baru saja';
+      return new Date(ms).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function setConnectionBanner(connected, detailText) {
+      const banner = document.getElementById('connection-status-banner');
+      const textBox = document.getElementById('connection-status-text');
+      const badge = document.getElementById('connection-status-badge');
+
+      banner.classList.remove('hidden');
+      if (connected) {
+        banner.className = 'border-b px-4 py-2 text-[12px] bg-ios-green/10 border-ios-green/25 text-emerald-800 dark:text-emerald-300';
+        textBox.innerHTML = `<i class="fa-solid fa-cloud-check text-ios-green"></i><span>${escapeHtml(detailText)}</span>`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 bg-ios-green/15 text-ios-green';
+        badge.textContent = 'Firestore Aktif';
+      } else {
+        banner.className = 'border-b px-4 py-2 text-[12px] bg-ios-blue/10 border-ios-blue/25 text-blue-900 dark:text-blue-200';
+        textBox.innerHTML = `<i class="fa-solid fa-circle-info text-ios-blue dark:text-ios-blueDark"></i><span>${escapeHtml(detailText)}</span>`;
+        badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 bg-ios-blue/15 dark:bg-ios-blueDark/20 text-ios-blue dark:text-ios-blueDark';
+        badge.textContent = 'Mode Memori Sementara';
+      }
+    }
+
+    // =========================================================================
+    // 4. INTERAKSI RATING BINTANG & PENGHITUNG KARAKTER
+    // =========================================================================
+    document.querySelectorAll('.star-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const selected = parseInt(btn.dataset.star, 10);
+        document.getElementById('rating-value').value = String(selected);
+        document.getElementById('rating-label').textContent = `${selected} / 5`;
+
+        document.querySelectorAll('.star-btn').forEach((starEl) => {
+          const val = parseInt(starEl.dataset.star, 10);
+          starEl.classList.toggle('text-ios-orange', val <= selected);
+          starEl.classList.toggle('text-ios-borderLight', val > selected);
+          starEl.classList.toggle('dark:text-ios-elevatedDark', val > selected);
+        });
+      });
+    });
+
+    const msgTextarea = document.getElementById('feedback-message');
+    const charCounter = document.getElementById('char-count');
+    msgTextarea.addEventListener('input', () => {
+      charCounter.textContent = `${msgTextarea.value.length}/600`;
+    });
+
+    // =========================================================================
+    // 5. MODAL SANDI ADMIN & MODE ADMIN
+    // =========================================================================
+    window.handleAdminToggle = function () {
+      if (isAdmin) {
+        logoutAdmin();
+      } else {
+        const modal = document.getElementById('admin-modal');
+        const input = document.getElementById('admin-pin-input');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        input.value = '';
+        setTimeout(() => input.focus(), 80);
+      }
+    };
+
+    window.closeAdminModal = function () {
+      const modal = document.getElementById('admin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const enteredPin = document.getElementById('admin-pin-input').value.trim();
+      if (enteredPin === ADMIN_PIN) {
+        isAdmin = true;
+        refreshAdminIndicator();
+        closeAdminModal();
+        renderFeedbacks();
+        showToast('Mode Admin aktif', 'success');
+      } else {
+        document.getElementById('admin-pin-input').value = '';
+        showToast('Sandi salah', 'error');
+      }
+    });
+
+    window.logoutAdmin = function () {
+      isAdmin = false;
+      refreshAdminIndicator();
+      renderFeedbacks();
+      showToast('Mode Admin dinonaktifkan', 'info');
+    };
+
+    function refreshAdminIndicator() {
+      const banner = document.getElementById('admin-banner');
+      const lockIcon = document.getElementById('admin-lock-icon');
+      const btnText = document.getElementById('admin-btn-text');
+      const btn = document.getElementById('admin-toggle-btn');
+
+      if (isAdmin) {
+        banner.classList.remove('hidden');
+        lockIcon.className = 'fa-solid fa-unlock text-[11px] text-ios-orange';
+        btnText.textContent = 'Admin Aktif';
+        btn.classList.add('border-ios-orange');
+      } else {
+        banner.classList.add('hidden');
+        lockIcon.className = 'fa-solid fa-lock text-[11px] text-ios-gray';
+        btnText.textContent = 'Admin';
+        btn.classList.remove('border-ios-orange');
+      }
+    }
+
+    // =========================================================================
+    // 6. HAPUS PENILAIAN ATAU BALASAN (FIRESTORE / MEMORI SEMENTARA)
+    // =========================================================================
+    window.requestDeletePost = function (postId) {
+      if (!isAdmin) return;
+      pendingDelete = { kind: 'post', postId };
+      document.getElementById('delete-modal-desc').textContent =
+        'Penilaian ini beserta seluruh balasannya akan dihapus.';
+      const modal = document.getElementById('delete-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.requestDeleteReply = function (postId, replyIndex) {
+      if (!isAdmin) return;
+      const targetPost = feedbacks.find((item) => item.id === postId);
+      if (!targetPost || !Array.isArray(targetPost.replies) || !targetPost.replies[replyIndex]) return;
+
+      pendingDelete = {
+        kind: 'reply',
+        postId,
+        replyIndex,
+        replyItem: targetPost.replies[replyIndex]
+      };
+      document.getElementById('delete-modal-desc').textContent =
+        'Balasan ini akan dihapus dari daftar penilaian.';
+      const modal = document.getElementById('delete-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeDeleteModal = function () {
+      pendingDelete = null;
+      const modal = document.getElementById('delete-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+      if (!pendingDelete || !isAdmin) return;
+      const confirmBtn = document.getElementById('confirm-delete-btn');
+      confirmBtn.disabled = true;
+
+      try {
+        if (firebaseEnabled && db) {
+          const docRef = doc(db, FIRESTORE_COLLECTION, pendingDelete.postId);
+          if (pendingDelete.kind === 'post') {
+            await deleteDoc(docRef);
+          } else {
+            await updateDoc(docRef, {
+              replies: arrayRemove(pendingDelete.replyItem)
+            });
+          }
+        } else {
+          if (pendingDelete.kind === 'post') {
+            feedbacks = feedbacks.filter((item) => item.id !== pendingDelete.postId);
+          } else {
+            feedbacks = feedbacks.map((item) => {
+              if (item.id !== pendingDelete.postId) return item;
+              const nextReplies = [...(item.replies || [])];
+              nextReplies.splice(pendingDelete.replyIndex, 1);
+              return { ...item, replies: nextReplies };
+            });
+          }
+          renderFeedbacks();
+        }
+        showToast('Berhasil dihapus', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal menghapus data', 'error');
+      } finally {
+        confirmBtn.disabled = false;
+        closeDeleteModal();
+      }
+    });
+
+    // =========================================================================
+    // 7. FITUR BALAS PENILAIAN (PENGUNJUNG / ADMIN HAJI CELL)
+    // =========================================================================
+    window.toggleReplyBox = function (postId) {
+      const box = document.getElementById(`reply-box-${postId}`);
+      if (!box) return;
+      box.classList.toggle('hidden');
+
+      if (!box.classList.contains('hidden')) {
+        const nameInput = document.getElementById(`reply-name-${postId}`);
+        const roleSelect = document.getElementById(`reply-role-${postId}`);
+        if (isAdmin) {
+          roleSelect.value = 'Admin Haji Cell';
+          if (!nameInput.value.trim()) {
+            nameInput.value = 'Admin Haji Cell';
+          }
+        }
+        nameInput.focus();
+      }
+    };
+
+    window.handleReplyRoleChange = function (postId) {
+      const roleSelect = document.getElementById(`reply-role-${postId}`);
+      const nameInput = document.getElementById(`reply-name-${postId}`);
+      if (roleSelect.value === 'Admin Haji Cell' && !nameInput.value.trim()) {
+        nameInput.value = 'Admin Haji Cell';
+      }
+    };
+
+    window.submitReply = async function (event, postId) {
+      event.preventDefault();
+      const nameInput = document.getElementById(`reply-name-${postId}`);
+      const roleSelect = document.getElementById(`reply-role-${postId}`);
+      const msgInput = document.getElementById(`reply-msg-${postId}`);
+      const submitBtn = document.getElementById(`reply-submit-${postId}`);
+
+      const replierName = nameInput.value.trim();
+      const selectedRole = isAdmin ? 'Admin Haji Cell' : roleSelect.value;
+      const replyText = msgInput.value.trim();
+
+      if (!replierName || !replyText) return;
+
+      const newReply = {
+        id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: replierName,
+        role: selectedRole,
+        message: replyText,
+        createdAt: Date.now()
+      };
+
+      submitBtn.disabled = true;
+      try {
+        if (firebaseEnabled && db) {
+          const docRef = doc(db, FIRESTORE_COLLECTION, postId);
+          await updateDoc(docRef, {
+            replies: arrayUnion(newReply)
+          });
+        } else {
+          feedbacks = feedbacks.map((item) =>
+            item.id === postId
+              ? { ...item, replies: [...(item.replies || []), newReply] }
+              : item
+          );
+          renderFeedbacks();
+        }
+
+        msgInput.value = '';
+        if (selectedRole !== 'Admin Haji Cell') {
+          nameInput.value = '';
+        }
+        document.getElementById(`reply-box-${postId}`).classList.add('hidden');
+        showToast('Balasan terkirim', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal mengirim balasan', 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
+    // =========================================================================
+    // 8. KIRIM PENILAIAN PELANGGAN BARU
+    // =========================================================================
+    document.getElementById('feedback-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameVal = document.getElementById('sender-name').value.trim();
+      const serviceVal = document.getElementById('service-type').value;
+      const ratingVal = parseInt(document.getElementById('rating-value').value, 10) || 5;
+      const messageVal = document.getElementById('feedback-message').value.trim();
+
+      if (!nameVal || !messageVal) return;
+
+      const newEntry = {
+        name: nameVal,
+        serviceType: serviceVal,
+        rating: ratingVal,
+        message: messageVal,
+        replies: [],
+        createdAt: Date.now()
+      };
+
+      const submitBtn = document.getElementById('submit-feedback-btn');
+      submitBtn.disabled = true;
+
+      try {
+        if (firebaseEnabled && db) {
+          const colRef = collection(db, FIRESTORE_COLLECTION);
+          await addDoc(colRef, newEntry);
+        } else {
+          feedbacks = [{ id: `local-${Date.now()}`, ...newEntry }, ...feedbacks];
+          renderFeedbacks();
+        }
+
+        document.getElementById('sender-name').value = '';
+        document.getElementById('feedback-message').value = '';
+        charCounter.textContent = '0/600';
+        showToast('Penilaian terkirim', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal menyimpan penilaian', 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // =========================================================================
+    // 9. RENDER DAFTAR PENILAIAN & BALASAN
+    // =========================================================================
+    function buildStarsHtml(rating) {
+      let stars = '';
+      for (let i = 1; i <= 5; i++) {
+        stars += `<i class="fa-solid fa-star text-[11px] ${
+          i <= rating ? 'text-ios-orange' : 'text-ios-borderLight dark:text-ios-elevatedDark'
+        }"></i>`;
+      }
+      return stars;
+    }
+
+    function renderFeedbacks() {
+      const listEl = document.getElementById('feedback-list');
+      const emptyEl = document.getElementById('empty-state');
+      const loadingEl = document.getElementById('loading-state');
+      const badgeEl = document.getElementById('total-posts-badge');
+      const avgEl = document.getElementById('avg-rating-display');
+
+      loadingEl.classList.add('hidden');
+      badgeEl.textContent = String(feedbacks.length);
+
+      if (feedbacks.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        avgEl.textContent = '5.0';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      const sumRating = feedbacks.reduce((acc, item) => acc + (Number(item.rating) || 5), 0);
+      avgEl.textContent = (sumRating / feedbacks.length).toFixed(1);
+
+      const ordered = [...feedbacks].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      listEl.innerHTML = ordered
+        .map((item) => {
+          const initials = escapeHtml(item.name).slice(0, 2).toUpperCase();
+          const replies = Array.isArray(item.replies) ? item.replies : [];
+
+          const repliesMarkup =
+            replies.length > 0
+              ? `
+            <div class="mt-3.5 pt-3 border-t border-ios-borderLight dark:border-ios-borderDark space-y-2.5 pl-3 border-l-2 border-l-ios-blue/40 dark:border-l-ios-blueDark/50">
+              ${replies
+                .map((rep, idx) => {
+                  const isAdminReply = rep.role === 'Admin Haji Cell';
+                  return `
+                    <div class="bg-ios-bgLight dark:bg-ios-elevatedDark rounded-2xl p-3">
+                      <div class="flex items-start justify-between gap-2 mb-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="font-semibold text-[12px] text-black dark:text-white">${escapeHtml(rep.name)}</span>
+                          ${
+                            isAdminReply
+                              ? `<span class="px-1.5 py-0.5 rounded-full bg-ios-blue/15 dark:bg-ios-blueDark/25 text-ios-blue dark:text-ios-blueDark text-[10px] font-bold">Admin Haji Cell</span>`
+                              : `<span class="px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-ios-gray text-[10px] font-medium">Pengunjung</span>`
+                          }
+                          <span class="text-[10px] text-ios-gray">${formatTimestamp(rep.createdAt)}</span>
+                        </div>
+                        ${
+                          isAdmin
+                            ? `<button type="button" onclick="requestDeleteReply('${item.id}', ${idx})" class="text-ios-red hover:opacity-75 text-xs p-1" title="Hapus balasan">
+                                <i class="fa-solid fa-trash-can"></i>
+                              </button>`
+                            : ''
+                        }
+                      </div>
+                      <p class="text-[13px] text-black/85 dark:text-white/90 leading-relaxed whitespace-pre-line">${escapeHtml(rep.message)}</p>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          `
+              : '';
+
+          return `
+            <article class="ios-card bg-ios-cardLight dark:bg-ios-cardDark rounded-[24px] p-5 border border-ios-borderLight/70 dark:border-ios-borderDark/70 shadow-sm">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white font-bold text-[13px] flex items-center justify-center shrink-0">
+                    ${initials}
+                  </div>
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="font-bold text-[14px] text-black dark:text-white">${escapeHtml(item.name)}</h3>
+                      <span class="px-2.5 py-0.5 rounded-full bg-ios-bgLight dark:bg-ios-elevatedDark text-ios-gray text-[11px] font-medium">
+                        ${escapeHtml(item.serviceType || 'Umum')}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-0.5">
+                      <div class="flex items-center gap-0.5">${buildStarsHtml(item.rating || 5)}</div>
+                      <span class="text-[11px] text-ios-gray">• ${formatTimestamp(item.createdAt)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                ${
+                  isAdmin
+                    ? `<button type="button" onclick="requestDeletePost('${item.id}')" class="px-2.5 py-1 rounded-full bg-ios-red/10 text-ios-red text-[11px] font-semibold hover:bg-ios-red/20 shrink-0">
+                        <i class="fa-solid fa-trash-can"></i> Hapus
+                      </button>`
+                    : ''
+                }
+              </div>
+
+              <p class="mt-3 text-[14px] text-black/90 dark:text-white/90 leading-relaxed whitespace-pre-line">${escapeHtml(item.message)}</p>
+
+              <div class="mt-3.5">
+                <button type="button" onclick="toggleReplyBox('${item.id}')" class="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ios-blue dark:text-ios-blueDark hover:opacity-75">
+                  <i class="fa-solid fa-reply"></i>
+                  <span>Balas (${replies.length})</span>
+                </button>
+              </div>
+
+              <!-- Kotak Balas -->
+              <div id="reply-box-${item.id}" class="hidden mt-3 pt-3 border-t border-ios-borderLight dark:border-ios-borderDark">
+                <form onsubmit="submitReply(event, '${item.id}')" class="space-y-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div class="sm:col-span-4">
+                      <select
+                        id="reply-role-${item.id}"
+                        onchange="handleReplyRoleChange('${item.id}')"
+                        class="w-full px-3 py-2.5 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white text-[12px] font-medium focus:outline-none focus:ring-2 focus:ring-ios-blue"
+                      >
+                        <option value="Pengunjung" ${!isAdmin ? 'selected' : ''}>Pengunjung</option>
+                        <option value="Admin Haji Cell" ${isAdmin ? 'selected' : ''}>Admin Haji Cell</option>
+                      </select>
+                    </div>
+                    <div class="sm:col-span-8">
+                      <input
+                        type="text"
+                        id="reply-name-${item.id}"
+                        maxlength="40"
+                        placeholder="Nama Anda"
+                        required
+                        class="w-full px-3.5 py-2.5 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white text-[13px] placeholder-ios-gray focus:outline-none focus:ring-2 focus:ring-ios-blue"
+                      />
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    id="reply-msg-${item.id}"
+                    maxlength="400"
+                    placeholder="Tulis balasan..."
+                    required
+                    class="w-full px-3.5 py-2.5 rounded-2xl bg-ios-bgLight dark:bg-ios-elevatedDark text-black dark:text-white text-[13px] placeholder-ios-gray focus:outline-none focus:ring-2 focus:ring-ios-blue"
+                  />
+                  <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="toggleReplyBox('${item.id}')" class="px-3 py-1.5 rounded-full text-[12px] font-medium text-ios-gray hover:text-black dark:hover:text-white">
+                      Batal
+                    </button>
+                    <button type="submit" id="reply-submit-${item.id}" class="px-4 py-1.5 rounded-full bg-ios-blue dark:bg-ios-blueDark text-white text-[12px] font-semibold hover:opacity-90">
+                      Kirim Balasan
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              ${repliesMarkup}
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 10. INISIALISASI KONEKSI FIRESTORE REAL-TIME
+    // =========================================================================
+    function startApp() {
+      if (!firebaseEnabled) {
+        setConnectionBanner(
+          false,
+          'Konfigurasi Firebase belum diisi — data berjalan di memori sementara hingga firebaseConfig dilengkapi.'
+        );
+        feedbacks = [...localMemoryFallback];
+        renderFeedbacks();
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        const colRef = collection(db, FIRESTORE_COLLECTION);
+
+        setConnectionBanner(true, `Terhubung ke koleksi "${FIRESTORE_COLLECTION}" secara real-time.`);
+
+        onSnapshot(
+          colRef,
+          (snapshot) => {
+            feedbacks = snapshot.docs.map((docSnap) => ({
+              id: docSnap.id,
+              ...docSnap.data()
+            }));
+            renderFeedbacks();
+          },
+          (err) => {
+            console.error(err);
+            setConnectionBanner(
+              false,
+              'Gagal membaca data Firestore — berjalan di memori sementara. Periksa konfigurasi & aturan Firestore.'
+            );
+            if (feedbacks.length === 0) {
+              feedbacks = [...localMemoryFallback];
+            }
+            renderFeedbacks();
+          }
+        );
+      } catch (err) {
+        console.error(err);
+        setConnectionBanner(
+          false,
+          'Konfigurasi Firebase belum valid — berjalan di memori sementara.'
+        );
+        feedbacks = [...localMemoryFallback];
+        renderFeedbacks();
+      }
+    }
+
+    startApp();
+  </script>
+</body>
+</html>
